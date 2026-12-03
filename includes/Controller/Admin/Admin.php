@@ -234,10 +234,11 @@ class Admin {
 
 		global $current_screen, $post;
 
-		if ( 'edit.php' === $hook ) {
-			if ( isset( $_GET['post_type'] ) && 'courier_notice' !== $_GET['post_type'] ) { // @codingStandardsIgnoreLine
-				return;
-			}
+		// These hooks fire for every post type, and the core Posts list has no post_type query arg.
+		$screen = get_current_screen();
+
+		if ( 'courier_notice_page_courier' !== $hook && ( null === $screen || 'courier_notice' !== $screen->post_type ) ) {
+			return;
 		}
 
 		$status    = '';
@@ -328,10 +329,11 @@ class Admin {
 			return;
 		}
 
-		if ( 'edit.php' === $hook ) {
-			if ( isset( $_GET['post_type'] ) && 'courier_notice' !== $_GET['post_type'] ) { // @codingStandardsIgnoreLine
-				return;
-			}
+		// These hooks fire for every post type, and the core Posts list has no post_type query arg.
+		$screen = get_current_screen();
+
+		if ( 'courier_notice_page_courier' !== $hook && ( null === $screen || 'courier_notice' !== $screen->post_type ) ) {
+			return;
 		}
 
 		wp_enqueue_style(
