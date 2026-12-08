@@ -11,7 +11,7 @@
  * Text Domain: courier-notices
  * Requires at least: 5.7
  * Requires PHP: 7.4
- * Tested up to: 6.8.1
+ * Tested up to: 7.2
  *
  * @package      CourierNotices
  * @noinspection ProblematicWhitespace
