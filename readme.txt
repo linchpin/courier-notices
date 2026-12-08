@@ -2,7 +2,7 @@
 Contributors: linchpin_agency, aware, ncallen, maxinacube, fischfood, desrosj
 Tags: notifications, notices, alerts, modal, dismissible
 Requires at least: 6.0
-Tested up to: 6.8.1
+Tested up to: 7.2
 x-release-please-start-version
 Stable tag: 1.9.18
 x-release-please-end
