@@ -1,0 +1,97 @@
+name: Release blog post
+
+# Reports a release to builditbelieveit.com, which writes a draft post, an
+# overview plus the changelog, for a person to review and publish.
+#
+# Two ways in:
+#   * automatically, when a release is published or edited. Only a release with
+#     a feature, change or fix; dependency-only releases are skipped.
+#     Needs a release made with GH_BOT_TOKEN: one made with GITHUB_TOKEN raises
+#     no release event.
+#   * by hand, for any earlier release: pick the tag under "Run workflow".
+#
+# Safe to re-run. The site keys on repository plus tag, and leaves a published or
+# hand-edited post alone unless `force` is set.
+#
+# Warns and skips until the RELEASE_POST_* secrets are shared with this repo.
+
+on:
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to write the post for, e.g. v1.9.18"
+        required: true
+        type: string
+      force:
+        description: "Rewrite the post even if it is published or was edited by hand"
+        required: false
+        type: boolean
+        default: false
+      dry-run:
+        description: "Print the payload and post nothing"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Never two at once for the same release: `edited` can arrive while the run for
+# `published` is still going, and both would write the same post.
+concurrency:
+  group: release-post-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  release-post:
+    name: Draft the release post
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      contains(github.event.release.body, '### Features') ||
+      contains(github.event.release.body, '### Changes to Existing Features') ||
+      contains(github.event.release.body, '### Bug Fixes')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # A manual run only has the tag, so both triggers read the release back
+      # from the API. The body is multi-line markdown, hence the heredoc output.
+      - name: Read the release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+
+          release="$(gh release view "$TAG" --json tagName,body,url,isPrerelease,publishedAt)"
+
+          {
+            echo "tag=$(jq -r '.tagName' <<<"$release")"
+            echo "url=$(jq -r '.url' <<<"$release")"
+            echo "prerelease=$(jq -r '.isPrerelease' <<<"$release")"
+            echo "published-at=$(jq -r '.publishedAt' <<<"$release")"
+            echo "notes<<RELEASE_NOTES_EOF"
+            jq -r '.body' <<<"$release"
+            echo "RELEASE_NOTES_EOF"
+          } >>"$GITHUB_OUTPUT"
+
+      - uses: linchpin/release-post@v1
+        with:
+          site-url: https://builditbelieveit.com
+          endpoint: /wp-json/linchpin/v1/release-post
+          product: Courier Notices
+          product-type: plugin
+          tag: ${{ steps.release.outputs.tag }}
+          release-notes: ${{ steps.release.outputs.notes }}
+          release-url: ${{ steps.release.outputs.url }}
+          published-at: ${{ steps.release.outputs.published-at }}
+          prerelease: ${{ steps.release.outputs.prerelease }}
+          force: ${{ inputs.force || false }}
+          dry-run: ${{ inputs.dry-run || false }}
+          wp-user: ${{ secrets.RELEASE_POST_WP_USER }}
+          wp-app-password: ${{ secrets.RELEASE_POST_WP_PASS }}
+          cf-access-client-id: ${{ secrets.RELEASE_POST_CF_ACCESS_CLIENT_ID }}
+          cf-access-client-secret: ${{ secrets.RELEASE_POST_CF_ACCESS_CLIENT_SECRET }}
